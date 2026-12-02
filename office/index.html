@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta name="build" content="2026-12-02 20:36">
+<meta name="build" content="2026-12-02 20:42">
 <title>Silent Hallelujah Office</title>
 <link rel="icon" href="../logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1589,8 +1589,8 @@ async function saveModels(changes) {               // {agent: model}; owner-only
 }
 function modelName(id) { const a = S.agents.get(id); return id === "ask" ? "/ask" : (a?.name || id); }
 function modelRole(id) { const a = S.agents.get(id); return id === "ask" ? "Telegram questions" : (a?.role || ""); }
-function pictureModels() {                       // OpenAI picture models and what they are for (heartbeat 'openai', sent by imagemodels.py)
-  const i = S.heartbeat.openai?.info, head = `<div class="mdlsec">PICTURES (OPENAI) - READ ONLY</div>`;
+function pictureModels() {                       // OpenAI picture models and what they are for (in the scheduler heartbeat, from imagemodels.office_info)
+  const i = S.heartbeat.scheduler?.info?.openai, head = `<div class="mdlsec">PICTURES (OPENAI) - READ ONLY</div>`;
   if (!i || !Array.isArray(i.models)) return head + `<div class="mdlrow off"><div class="who"><span>No report from the mini PC yet</span></div></div>`;
   const day = d => new Date(d + "T00:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" });
   const pill = r => r.status === "available" ? ["ok", "Available"] : r.status === "ending" ? ["warn", "Shuts Down " + day(r.shutdown)]
@@ -2503,10 +2503,10 @@ function demo() {        // ?demo: made-up statuses to preview the office withou
   if (QS.has("spend")) setInterval(() => spendArrived({ at: new Date().toISOString(), agent: "writer", cost_usd: 0.05 + Math.random() * 0.2 }), 8000);   // ?demo&spend: a made-up call every 8 s shows the live tick
   fetch("schedule.json").then(r => r.ok ? r.json() : null).then(j => { S.schedule = j; renderSchedule(); renderScreens(); }).catch(() => {});
   const alertsDemo = new URLSearchParams(location.search).get("demo") === "alerts";   // ?demo=alerts previews the warnings
-  S.heartbeat = { openai: { at: new Date().toISOString(), info: { checked_at: new Date().toISOString(), error: null,
+  const demoOpenai = { checked_at: new Date().toISOString(), error: null,
       uses: [{ name: "Bible in 90 Seconds", detail: "Sunday story scenes and character portraits" }, { name: "Pray the Psalms", detail: "Long-form thumbnail backgrounds" }],
-      models: [{ id: "gpt-image-2.6-sunburst", main: true, status: "available" }, { id: "gpt-image-2.6-flare", status: "ending", shutdown: "2027-06-01" }, { id: "gpt-image-2.5-sunburst", status: "gone" }] } },
-    scheduler: { at: new Date(Date.now() - (alertsDemo ? 45 : 3) * 60000).toISOString(), info: { disk_free_gb: 142.6 } },
+      models: [{ id: "gpt-image-2.6-sunburst", main: true, status: "available" }, { id: "gpt-image-2.6-flare", status: "ending", shutdown: "2027-06-01" }, { id: "gpt-image-2.5-sunburst", status: "gone" }] };
+  S.heartbeat = { scheduler: { at: new Date(Date.now() - (alertsDemo ? 45 : 3) * 60000).toISOString(), info: { disk_free_gb: 142.6, openai: demoOpenai } },
                   listener: { at: new Date().toISOString(), info: { autoapprove: QS.has("autoapprove"), autofix: !QS.has("noautofix") } },   // ?demo&autoapprove previews the On pill
                   subscribers: { at: new Date(Date.now() - 6 * 60000).toISOString(), info: { counts: { youtube: 22, facebook: 8, instagram: 5, tiktok: null }, today: { youtube: 1, facebook: 0, instagram: 0 }, week: { youtube: 3, facebook: 2, instagram: 1 } } },
                   connections: { at: new Date(Date.now() - 20 * 60000).toISOString(), info: {
