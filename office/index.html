@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta name="build" content="2026-11-22 10:16">
+<meta name="build" content="2026-12-02 20:36">
 <title>Silent Hallelujah Office</title>
 <link rel="icon" href="../logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -116,6 +116,9 @@ main { max-width: 1480px; margin: 0 auto; padding: 16px; display: grid; gap: 16p
 .mdlrow select { width: 200px; max-width: 48vw; background: #0d0c1e; color: var(--ink); border: 1px solid #4b56a8; border-radius: 4px; padding: 4px 6px; font: inherit; }
 .mdlrow .none { width: 200px; max-width: 48vw; color: var(--muted); font-size: 12px; text-align: right; }
 .mdlrow.off .who b { color: var(--muted); }
+.mdlpill { display: inline-block; border: 1px solid currentColor; border-radius: 10px; padding: 1px 8px; font-size: 11px; white-space: nowrap; }
+.mdlpill.ok { color: #7ee08a; } .mdlpill.warn { color: var(--gold); } .mdlpill.bad { color: #ff7b72; } .mdlpill.off { color: var(--muted); }
+.mdlrow.mdlpic .none { color: var(--ink); width: auto; max-width: 60%; overflow-wrap: anywhere; } .mdlpic .who span { color: var(--muted); }
 .mdlsec { margin-top: 6px; padding-bottom: 2px; font: 10px var(--pixel); color: var(--muted); letter-spacing: .06em; }
 #mdlstatus { font-size: 12px; color: var(--muted); margin-left: auto; }
 .spendbox { background: #14142a; border: 2px solid var(--gold); border-radius: 8px; width: min(640px, 100%); padding: 14px 18px 16px; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
@@ -392,7 +395,7 @@ button.ghost { background: transparent; color: var(--muted); border: 1px solid v
       <div id="overlay"></div>
     </div>
     <div class="card">
-      <div class="bhead"><h2 style="flex:none">WHO'S DOING WHAT</h2><button id="modelsbtn" class="mdlbtn" title="Which Claude model each agent uses" disabled>Agent Models</button></div>
+      <div class="bhead"><h2 style="flex:none">WHO'S DOING WHAT</h2><button id="modelsbtn" class="mdlbtn" title="Which Claude model each agent uses, and the OpenAI picture models" disabled>Agent Models</button></div>
       <div id="roster"></div>
       <div id="detail" class="muted">Tap a name in the office to see what they're doing.</div>
     </div>
@@ -1586,6 +1589,19 @@ async function saveModels(changes) {               // {agent: model}; owner-only
 }
 function modelName(id) { const a = S.agents.get(id); return id === "ask" ? "/ask" : (a?.name || id); }
 function modelRole(id) { const a = S.agents.get(id); return id === "ask" ? "Telegram questions" : (a?.role || ""); }
+function pictureModels() {                       // OpenAI picture models and what they are for (heartbeat 'openai', sent by imagemodels.py)
+  const i = S.heartbeat.openai?.info, head = `<div class="mdlsec">PICTURES (OPENAI) - READ ONLY</div>`;
+  if (!i || !Array.isArray(i.models)) return head + `<div class="mdlrow off"><div class="who"><span>No report from the mini PC yet</span></div></div>`;
+  const day = d => new Date(d + "T00:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" });
+  const pill = r => r.status === "available" ? ["ok", "Available"] : r.status === "ending" ? ["warn", "Shuts Down " + day(r.shutdown)]
+    : r.status === "gone" ? ["bad", "Gone"] : ["off", "Not Checked Yet"];
+  const main = i.models.find(r => r.main)?.id || "";
+  const uses = (i.uses || []).map(u => `<div class="mdlrow mdlpic"><div class="who"><b>${esc(u.name)}</b><span>${esc(u.detail)}</span></div><div class="none">${esc(main)}</div></div>`).join("");
+  const models = i.models.map(r => { const [c, t] = pill(r); return `<div class="mdlrow mdlpic"><div class="who"><b>${r.main ? "Main Model" : "Backup Model"}</b><span>${esc(r.id)}</span></div>
+      <div class="none"><span class="mdlpill ${c}">${esc(t)}</span></div></div>`; }).join("");
+  const at = i.checked_at ? "Last checked " + new Date(i.checked_at).toLocaleString("en-US", { timeZone: "Asia/Manila", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " PHT" : "Not checked yet";
+  return head + uses + models + `<div class="muted" style="font-size:11px">${esc(at)}. Checked monthly${i.error ? "; the last check failed: " + esc(i.error) : ""}.</div>`;
+}
 function renderModels() {
   let m = document.getElementById("mdlmodal");
   if (!m) {
@@ -1609,8 +1625,8 @@ function renderModels() {
       (pay-per-use API). Changes apply from the next Claude call - a call already running keeps its model.</div>
     <div class="mdlpre">Presets: <button data-preset="economy">Economy</button><button data-preset="balanced">Balanced</button><button data-preset="max">Max quality</button>
       <span id="mdlstatus">${esc(modelsMsg)}</span></div>
-    <div class="mdlcols">${[MODEL_ORDER.slice(0, 1), MODEL_ORDER.slice(1)].map(col => `<div>${col.map(([title, ids]) =>
-      `<div class="mdlsec">${title}</div>` + ids.map(rowFor).join("")).join("")}</div>`).join("")}</div>
+    <div class="mdlcols">${[MODEL_ORDER.slice(0, 1), MODEL_ORDER.slice(1)].map((col, n) => `<div>${col.map(([title, ids]) =>
+      `<div class="mdlsec">${title}</div>` + ids.map(rowFor).join("")).join("")}${n ? pictureModels() : ""}</div>`).join("")}</div>
   </div>`;
   m.classList.remove("hide");
   fitModels();
@@ -1915,7 +1931,7 @@ function renderRuns() {
 const ACCOUNTS = { youtube: "YouTube", facebook: "Facebook Page", instagram: "Instagram", typecast: "Typecast", telegram: "Telegram bot" };
 const ACCOUNT_FIX = { youtube: "re-authorise on the mini PC: python youtube.py auth",
   facebook: "new Graph API Explorer token, then python meta.py setup", instagram: "same fix as Facebook (python meta.py setup)",
-  typecast: "check the plan and key: cast subscription / cast login", telegram: "check TELEGRAM_BOT_TOKEN on the mini PC" };
+  typecast: "sign in at typecast.ai as silent.hallelujah.324@gmail.com: check the plan and API key", telegram: "check TELEGRAM_BOT_TOKEN on the mini PC" };
 function renderAccounts() {
   const el = document.getElementById("accounts"), c = S.heartbeat.connections;
   if (!el) return;
@@ -2487,13 +2503,16 @@ function demo() {        // ?demo: made-up statuses to preview the office withou
   if (QS.has("spend")) setInterval(() => spendArrived({ at: new Date().toISOString(), agent: "writer", cost_usd: 0.05 + Math.random() * 0.2 }), 8000);   // ?demo&spend: a made-up call every 8 s shows the live tick
   fetch("schedule.json").then(r => r.ok ? r.json() : null).then(j => { S.schedule = j; renderSchedule(); renderScreens(); }).catch(() => {});
   const alertsDemo = new URLSearchParams(location.search).get("demo") === "alerts";   // ?demo=alerts previews the warnings
-  S.heartbeat = { scheduler: { at: new Date(Date.now() - (alertsDemo ? 45 : 3) * 60000).toISOString(), info: { disk_free_gb: 142.6 } },
+  S.heartbeat = { openai: { at: new Date().toISOString(), info: { checked_at: new Date().toISOString(), error: null,
+      uses: [{ name: "Bible in 90 Seconds", detail: "Sunday story scenes and character portraits" }, { name: "Pray the Psalms", detail: "Long-form thumbnail backgrounds" }],
+      models: [{ id: "gpt-image-2.6-sunburst", main: true, status: "available" }, { id: "gpt-image-2.6-flare", status: "ending", shutdown: "2027-06-01" }, { id: "gpt-image-2.5-sunburst", status: "gone" }] } },
+    scheduler: { at: new Date(Date.now() - (alertsDemo ? 45 : 3) * 60000).toISOString(), info: { disk_free_gb: 142.6 } },
                   listener: { at: new Date().toISOString(), info: { autoapprove: QS.has("autoapprove"), autofix: !QS.has("noautofix") } },   // ?demo&autoapprove previews the On pill
                   subscribers: { at: new Date(Date.now() - 6 * 60000).toISOString(), info: { counts: { youtube: 22, facebook: 8, instagram: 5, tiktok: null }, today: { youtube: 1, facebook: 0, instagram: 0 }, week: { youtube: 3, facebook: 2, instagram: 1 } } },
                   connections: { at: new Date(Date.now() - 20 * 60000).toISOString(), info: {
                     youtube: { ok: true, detail: "channel: Silent Hallelujah (demo)" },
                     facebook: alertsDemo ? { ok: false, detail: "Demo: Cannot call API for app on behalf of user" } : { ok: true, detail: "page: Silent Hallelujah (demo)" },
-                    instagram: { ok: true, detail: "@silenthallelujah (demo)" }, typecast: { ok: true, detail: "plan lite (demo)" },
+                    instagram: { ok: true, detail: "@silenthallelujah (demo)" }, typecast: { ok: true, detail: "silent.hallelujah.324@gmail.com: plan lite (demo)" },
                     telegram: { ok: true, detail: "@demo_bot" } } } };
   S.runs.push({ day: manilaDay() + "-pm", title: "Demo: In Peace I Will Lie Down and Sleep", format: "night_prayer",
                 stage: "awaiting_approval", links: {} },
